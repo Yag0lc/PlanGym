@@ -21,7 +21,6 @@ class RegistroEjercicio(db.Model):
     series = db.Column(db.Integer, nullable=False)
     repeticiones = db.Column(db.Integer, nullable=False)
     peso = db.Column(db.Float, nullable=False, default=0)
-    id_usuario = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
     id_rutina_ejercicio = db.Column(
         db.Integer, db.ForeignKey("rutina_ejercicios.id"), nullable=False
     )

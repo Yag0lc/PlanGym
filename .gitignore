@@ -5,6 +5,7 @@ flask_session/
 app/flask_session/
 
 data/*.db
+data/*.db.bak
 
 .env
 .venv/

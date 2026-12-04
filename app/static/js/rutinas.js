@@ -1,22 +1,89 @@
 
 
+class LocalStorageRepository {
+    constructor(key) {
+        this.key = key;
+    }
+
+    load() {
+        try {
+            const raw = window.localStorage.getItem(this.key);
+            const value = raw ? JSON.parse(raw) : [];
+            return Array.isArray(value) ? value : [];
+        } catch (error) {
+            console.warn('No se pudo leer el borrador local de la rutina.', error);
+            return [];
+        }
+    }
+
+    save(value) {
+        try {
+            window.localStorage.setItem(this.key, JSON.stringify(value));
+            return true;
+        } catch (error) {
+            console.warn('No se pudo guardar el borrador local de la rutina.', error);
+            return false;
+        }
+    }
+}
+
+const borradorRutinaStorage = new LocalStorageRepository('plangym_ejercicios_rutina');
 let rutinas = [];
 let rutinaEditandoId = null;
-let ejerciciosParaRutina = cargarEjerciciosParaRutina();
+const filtrosRutinas = { texto: '', estado: 'todas', orden: 'nombre-asc', pagina: 1, porPagina: 5 };
 const diasSemana = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
+let ejerciciosParaRutina = cargarEjerciciosParaRutina();
 
 function crearClaveEjercicio() {
     return `ejercicio-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 function cargarEjerciciosParaRutina() {
-    const datos = localStorage.getItem('plangym_ejercicios_rutina');
-    const ejercicios = datos ? JSON.parse(datos) : [];
-    return ejercicios.map(normalizarEjercicioRutina).filter(ej => ej.nombre);
+    return borradorRutinaStorage.load().map(normalizarEjercicioRutina).filter(ej => ej.nombre);
 }
 
 function guardarEjerciciosParaRutina() {
-    localStorage.setItem('plangym_ejercicios_rutina', JSON.stringify(ejerciciosParaRutina));
+    borradorRutinaStorage.save(ejerciciosParaRutina);
+}
+
+function escaparHtml(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[caracter]);
+}
+
+function inicializarFiltrosRutina() {
+    const buscar = document.getElementById('rutinas-buscar');
+    const estado = document.getElementById('rutinas-estado');
+    const orden = document.getElementById('rutinas-orden');
+    if (!buscar || !estado || !orden) return;
+
+    buscar.addEventListener('input', () => {
+        filtrosRutinas.texto = buscar.value.trim().toLocaleLowerCase('es');
+        filtrosRutinas.pagina = 1;
+        renderRutinas();
+    });
+    estado.addEventListener('change', () => {
+        filtrosRutinas.estado = estado.value;
+        filtrosRutinas.pagina = 1;
+        renderRutinas();
+    });
+    orden.addEventListener('change', () => {
+        filtrosRutinas.orden = orden.value;
+        renderRutinas();
+    });
+}
+
+function cambiarPaginaRutinas(delta) {
+    filtrosRutinas.pagina = Math.max(1, filtrosRutinas.pagina + delta);
+    renderRutinas();
+}
+
+function mostrarMensajeRutinas(texto, tipo = 'info') {
+    const mensaje = document.getElementById('rutinas-mensaje');
+    if (!mensaje) return;
+    mensaje.textContent = texto;
+    mensaje.dataset.tipo = tipo;
 }
 
 function normalizarEjercicioRutina(ejercicio) {
@@ -88,67 +155,79 @@ function agregarOtroDia(nombre) {
 }
 
 async function cargarRutinas() {
-    const resp = await fetch('/rutinas/');
-    if (!resp.ok) {
+    mostrarMensajeRutinas('Cargando rutinas...');
+    try {
+        const resp = await fetch('/rutinas/');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        rutinas = await resp.json();
+        rutinas = rutinas.map(rutina => {
+            rutina.ejercicios = rutina.ejercicios.map(normalizarEjercicioRutina);
+            return rutina;
+        });
+        mostrarMensajeRutinas('');
+        renderRutinas();
+        actualizarEstadisticasInicio();
+    } catch (error) {
         rutinas = [];
         renderRutinas();
-        return;
+        mostrarMensajeRutinas('No se pudieron cargar las rutinas. Comprueba la conexión e inténtalo de nuevo.', 'error');
     }
-
-    rutinas = await resp.json();
-    rutinas = rutinas.map(rutina => {
-        rutina.ejercicios = rutina.ejercicios.map(normalizarEjercicioRutina);
-        return rutina;
-    });
-
-    renderRutinas();
-    actualizarEstadisticasInicio();
 }
 
 async function crearRutina() {
     const nombreInput = document.getElementById('nombre-rutina');
     const nombre = nombreInput.value.trim();
 
-    if (!nombre) return;
+    if (nombre.length < 3) {
+        mostrarMensajeRutinas('El nombre de la rutina debe tener al menos 3 caracteres.', 'error');
+        return;
+    }
 
     const ejerciciosSeleccionados = [...ejerciciosParaRutina];
 
-    if (ejerciciosSeleccionados.length === 0) return;
+    if (ejerciciosSeleccionados.length === 0) {
+        mostrarMensajeRutinas('Selecciona al menos un ejercicio para crear la rutina.', 'error');
+        return;
+    }
 
-    const resp = await fetch('/rutinas/crear', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            nombre,
-            ejercicios: ejerciciosSeleccionados
-        })
-    });
-
-    if (resp.ok) {
+    try {
+        const resp = await fetch('/rutinas/crear', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre, ejercicios: ejerciciosSeleccionados })
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         nombreInput.value = '';
         ejerciciosParaRutina = [];
         guardarEjerciciosParaRutina();
         renderEjerciciosSelector();
         await cargarRutinas();
+        mostrarMensajeRutinas('Rutina creada.', 'success');
+    } catch (error) {
+        mostrarMensajeRutinas('No se pudo crear la rutina. Revisa los datos e inténtalo de nuevo.', 'error');
     }
 }
 
 async function activarRutina(id) {
-    await fetch(`/rutinas/activar/${id}`, {
-        method: 'POST'
-    });
-
-    await cargarRutinas();
+    try {
+        const resp = await fetch(`/rutinas/activar/${id}`, { method: 'POST' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        await cargarRutinas();
+        mostrarMensajeRutinas('Rutina activada.', 'success');
+    } catch (error) {
+        mostrarMensajeRutinas('No se pudo activar la rutina.', 'error');
+    }
 }
 
 async function eliminarRutina(id) {
-    await fetch(`/rutinas/eliminar/${id}`, {
-        method: 'POST'
-    });
-
-    await cargarRutinas();
+    try {
+        const resp = await fetch(`/rutinas/eliminar/${id}`, { method: 'POST' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        await cargarRutinas();
+        mostrarMensajeRutinas('Rutina eliminada.', 'success');
+    } catch (error) {
+        mostrarMensajeRutinas('No se pudo eliminar la rutina.', 'error');
+    }
 }
 
 function editarRutina(id) {
@@ -173,22 +252,27 @@ async function guardarRutina(id) {
         };
     });
 
-    if (!nombre || ejercicios.length === 0) return;
+    if (nombre.length < 3 || ejercicios.length === 0) {
+        mostrarMensajeRutinas('Indica un nombre de al menos 3 caracteres y selecciona un ejercicio.', 'error');
+        return;
+    }
 
-    const resp = await fetch(`/rutinas/actualizar/${id}`, {
-        method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            nombre,
-            ejercicios
-        })
-    });
-
-    if (resp.ok) {
+    try {
+        const resp = await fetch(`/rutinas/actualizar/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre, ejercicios })
+        });
+        if (!resp.ok) {
+            const resultado = await resp.json().catch(() => ({}));
+            throw new Error(resultado.error || `HTTP ${resp.status}`);
+        }
         rutinaEditandoId = null;
         await cargarRutinas();
+        mostrarMensajeRutinas('Rutina actualizada.', 'success');
+    } catch (error) {
+        console.error('No se pudo actualizar la rutina.', error);
+        mostrarMensajeRutinas(error.message || 'No se pudo actualizar la rutina.', 'error');
     }
 }
 
@@ -207,8 +291,8 @@ function renderEditorRutina(rutina) {
         }).join('');
 
         return `
-            <div class="ejercicio-dia-row editar-ejercicio-${rutina.id} ${selected}" data-nombre="${ej.nombre}">
-                <button class="secondary" onclick="this.parentElement.classList.toggle('selected')">${ej.nombre}</button>
+            <div class="ejercicio-dia-row editar-ejercicio-${rutina.id} ${selected}" data-nombre="${escaparHtml(ej.nombre)}">
+                <button class="secondary" onclick="this.parentElement.classList.toggle('selected')">${escaparHtml(ej.nombre)}</button>
                 <select class="day-select">${opcionesDias}</select>
             </div>
         `;
@@ -216,7 +300,7 @@ function renderEditorRutina(rutina) {
 
     return `
         <div class="rutina-editor">
-            <input type="text" id="editar-rutina-nombre-${rutina.id}" value="${rutina.nombre}">
+            <input type="text" id="editar-rutina-nombre-${rutina.id}" value="${escaparHtml(rutina.nombre)}">
             <div class="chips">${chips}</div>
             <div class="actions">
                 <button onclick="guardarRutina(${rutina.id})">Guardar</button>
@@ -228,10 +312,39 @@ function renderEditorRutina(rutina) {
 
 function renderRutinas() {
     const cont = document.getElementById('rutinas-container');
-
     cont.innerHTML = '';
 
-    rutinas.forEach(rutina => {
+    let visibles = rutinas.filter(rutina => {
+        const coincideTexto = !filtrosRutinas.texto ||
+            `${rutina.nombre} ${rutina.ejercicios.map(ej => ej.nombre).join(' ')}`
+                .toLocaleLowerCase('es').includes(filtrosRutinas.texto);
+        const coincideEstado = filtrosRutinas.estado === 'todas' ||
+            (filtrosRutinas.estado === 'activas' && rutina.activa) ||
+            (filtrosRutinas.estado === 'inactivas' && !rutina.activa);
+        return coincideTexto && coincideEstado;
+    });
+
+    visibles.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+    if (filtrosRutinas.orden === 'nombre-desc') visibles.reverse();
+    if (filtrosRutinas.orden === 'activa') visibles.sort((a, b) => Number(b.activa) - Number(a.activa));
+
+    const totalPaginas = Math.max(1, Math.ceil(visibles.length / filtrosRutinas.porPagina));
+    filtrosRutinas.pagina = Math.min(filtrosRutinas.pagina, totalPaginas);
+    const inicio = (filtrosRutinas.pagina - 1) * filtrosRutinas.porPagina;
+    const paginaRutinas = visibles.slice(inicio, inicio + filtrosRutinas.porPagina);
+    const resumen = document.getElementById('rutinas-pagina');
+    const anterior = document.getElementById('rutinas-anterior');
+    const siguiente = document.getElementById('rutinas-siguiente');
+    if (resumen) resumen.textContent = `${visibles.length ? inicio + 1 : 0}-${Math.min(inicio + filtrosRutinas.porPagina, visibles.length)} de ${visibles.length} · Página ${filtrosRutinas.pagina}/${totalPaginas}`;
+    if (anterior) anterior.disabled = filtrosRutinas.pagina <= 1;
+    if (siguiente) siguiente.disabled = filtrosRutinas.pagina >= totalPaginas;
+
+    if (paginaRutinas.length === 0) {
+        cont.innerHTML = '<p class="empty-state">No hay rutinas que coincidan con esos filtros.</p>';
+        return;
+    }
+
+    paginaRutinas.forEach(rutina => {
         const div = document.createElement('div');
         const ejerciciosTexto = textoRutinaPorDias(rutina.ejercicios);
 
@@ -247,7 +360,7 @@ function renderRutinas() {
             div.innerHTML = `
             <div>
                 <h4>
-                    ${rutina.nombre}
+                    ${escaparHtml(rutina.nombre)}
                     ${rutina.activa ? '<span>ACTIVA</span>' : ''}
                 </h4>
 
@@ -289,7 +402,7 @@ function textoRutinaPorDias(ejercicios) {
             hayMas = true;
         }
 
-        return `<p class="rutina-dia"><strong>${dia}:</strong> ${ejerciciosDia.slice(0, 3).join(', ')}${ejerciciosDia.length > 3 ? '...' : ''}</p>`;
+        return `<p class="rutina-dia"><strong>${dia}:</strong> ${ejerciciosDia.slice(0, 3).map(escaparHtml).join(', ')}${ejerciciosDia.length > 3 ? '...' : ''}</p>`;
     }).filter(linea => linea);
 
     if (diasConEjercicios.length > 3) {
@@ -461,3 +574,4 @@ function renderEjerciciosSelector() {
 
 renderEjerciciosSelector();
 cargarRutinas();
+document.addEventListener('DOMContentLoaded', inicializarFiltrosRutina);

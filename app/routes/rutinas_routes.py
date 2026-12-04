@@ -12,6 +12,11 @@ from services.rutina_service import (
 rutinas_bp = Blueprint('rutinas_bp', __name__, url_prefix='/rutinas')
 
 
+def textoDesdeJson(datos, clave):
+    valor = datos.get(clave, '')
+    return valor.strip() if isinstance(valor, str) else ''
+
+
 def rutinaAJson(rutina):
     return {
         'id': rutina.id,
@@ -45,8 +50,10 @@ def crear():
     if 'usuario_id' not in session:
         return jsonify({'error': 'No autenticado'}), 401
 
-    datos = request.get_json(silent=True) or {}
-    nombre = datos.get('nombre', '').strip()
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({'error': 'El cuerpo debe ser un objeto JSON.'}), 400
+    nombre = textoDesdeJson(datos, 'nombre')
     ejercicios = datos.get('ejercicios', [])
 
     rutina = crearRutina(nombre, session['usuario_id'], ejercicios)
@@ -62,11 +69,16 @@ def actualizar(id_rutina):
     if 'usuario_id' not in session:
         return jsonify({'error': 'No autenticado'}), 401
 
-    datos = request.get_json(silent=True) or {}
-    nombre = datos.get('nombre', '').strip()
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({'error': 'El cuerpo debe ser un objeto JSON.'}), 400
+    nombre = textoDesdeJson(datos, 'nombre')
     ejercicios = datos.get('ejercicios', [])
 
-    rutina = actualizarRutina(id_rutina, session['usuario_id'], nombre, ejercicios)
+    try:
+        rutina = actualizarRutina(id_rutina, session['usuario_id'], nombre, ejercicios)
+    except ValueError as error:
+        return jsonify({'error': str(error)}), 409
 
     if rutina is None:
         return jsonify({'error': 'Rutina no encontrada o datos invalidos'}), 400
@@ -117,7 +129,9 @@ def guardar_registro():
     if 'usuario_id' not in session:
         return jsonify({'error': 'No autenticado'}), 401
 
-    datos = request.get_json(silent=True) or {}
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({'error': 'El cuerpo debe ser un objeto JSON.'}), 400
     registro = guardarRegistroEjercicio(
         session['usuario_id'], datos.get('id_ejercicio'), datos.get('fecha'),
         datos.get('series'), datos.get('repeticiones'), datos.get('peso')

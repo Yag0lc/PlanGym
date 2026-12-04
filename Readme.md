@@ -27,6 +27,7 @@ PlanGym es una aplicación web desarrollada con Flask que permite a los usuarios
 * Cálculo de rachas de entrenamiento.
 * Registro diario de series, repeticiones y peso para los ejercicios del entrenamiento actual.
 * Perfil de usuario con modificación de datos personales.
+* Búsqueda, filtro por estado, orden y paginación de rutinas.
 
 ## Tecnologías utilizadas
 
@@ -66,14 +67,24 @@ app/
 
 ## Base de datos
 
-La aplicación utiliza SQLite para almacenar la información.
+La aplicación utiliza SQLite mediante SQLAlchemy para almacenar la información. Se eligió para
+esta entrega académica porque permite ejecutar y demostrar PlanGym sin administrar un servidor
+de base de datos separado. El volumen de Docker conserva el archivo de datos. SQLite es adecuado
+para este alcance de demostración; si PlanGym evolucionara a un servicio con mayor concurrencia,
+se valoraría migrar a MySQL. La decisión se justifica por el alcance y el modo de despliegue, no
+porque SQLite sea equivalente a MySQL en todos los escenarios.
 
-Tablas principales:
+El esquema contiene seis tablas: `usuarios`, `rutinas`, `rutina_ejercicios`,
+`registros_ejercicios`, `dias_completados` y `dias_descartados`. El detalle de dependencias y
+normalización está en `Normalizacion`; el modelo físico de SQLite está en
+`app/database/schema.sql`.
 
-* Usuarios
-* Rutinas
-* RutinaEjercicios
-* DiasCompletados
+Si ya existe `data/plangym.db` de una versión anterior, migrar antes de ejecutar la versión
+actualizada. El script crea una copia `data/plangym.db.bak` y conserva los registros:
+
+```bash
+python app/database/migrate_normalize_registros.py
+```
 
 ## Ejecución local
 
@@ -105,8 +116,14 @@ pip install -r app/requirements.txt
 Ejecutar la aplicación:
 
 ```bash
+# PowerShell: $env:PLANGYM_SECRET_KEY = 'una-clave-larga-aleatoria'
+# Linux/macOS: export PLANGYM_SECRET_KEY='una-clave-larga-aleatoria'
 python app/main.py
 ```
+
+La aplicación genera una clave temporal si `PLANGYM_SECRET_KEY` no está definida. Para mantener
+sesiones entre reinicios y para cualquier despliegue, define la variable con una clave privada y
+no la guardes en el repositorio. El modo debug está desactivado.
 
 Acceder desde el navegador:
 
@@ -115,6 +132,16 @@ http://localhost:8080
 ```
 
 La primera ejecución crea la base de datos SQLite en `data/plangym.db`. La consulta de ejercicios usa la API pública de wger y dispone de ejercicios locales de respaldo.
+
+El cliente consulta `https://wger.de/api/v2/exerciseinfo/` directamente, con un timeout de 10 segundos y caché de 60 segundos. Por defecto no hereda `HTTP_PROXY`/`HTTPS_PROXY` del proceso, ya que un proxy heredado que no esté disponible impediría acceder a wger. Si la red necesita un proxy del sistema, define `PLANGYM_WGER_USE_SYSTEM_PROXY=1` antes de iniciar la aplicación. Los errores HTTP y de conexión quedan registrados en el log del servidor; si wger no está disponible, se muestran los ejercicios locales de respaldo.
+
+Antes de iniciar una base ya existente, ejecuta la migración explicada en el apartado de base de datos. Para crear una cuenta y una rutina de demostración en una base vacía, define una contraseña no compartida y ejecuta el script:
+
+```bash
+# PowerShell: $env:PLANGYM_DEMO_PASSWORD = 'tu-clave-de-demostracion'
+# Linux/macOS: export PLANGYM_DEMO_PASSWORD='tu-clave-de-demostracion'
+python app/database/seed_demo.py
+```
 
 ## Uso básico
 
@@ -126,28 +153,34 @@ La primera ejecución crea la base de datos SQLite en `data/plangym.db`. La cons
 
 ## Despliegue con Docker
 
-Construir la imagen:
+Abre Docker Desktop y espera a que indique que el motor está en marcha. Desde una terminal situada en la carpeta que contiene `docker-compose.yml`, construye la imagen e inicia la aplicación:
 
-```bash
-docker compose build
+```powershell
+docker compose up --build
 ```
 
-Iniciar la aplicación:
-
-```bash
-docker compose up
-```
-
-Acceder desde el navegador:
+Deja la terminal abierta mientras uses la aplicación. Cuando aparezca que el contenedor está en marcha, abre en el navegador:
 
 ```text
-http://127.0.0.1:8080/
+http://localhost:8080
 ```
 
-Detener los contenedores:
+En Windows PowerShell, si `docker compose` no funciona porque el comando `docker` no se reconoce o no ejecuta Docker, usa la ruta completa del ejecutable (ajústala si Docker está instalado en otra ubicación):
 
-```bash
+```powershell
+& "C:\Program Files\Docker\Docker\resources\bin\docker.exe" compose up --build
+```
+
+Para detener la aplicación, pulsa `Ctrl + C` en la terminal donde está ejecutándose. También puedes detener los contenedores desde una terminal en la misma carpeta:
+
+```powershell
 docker compose down
+```
+
+Si usaste la ruta completa para iniciar Docker y el comando corto tampoco funciona al detenerlo, ejecuta:
+
+```powershell
+& "C:\Program Files\Docker\Docker\resources\bin\docker.exe" compose down
 ```
 
 ## Tests
@@ -158,9 +191,14 @@ Ejecutar los tests:
 python -m unittest discover -s app/tests
 ```
 
-Actualmente el proyecto incluye 14 tests.
+Actualmente el proyecto incluye 20 pruebas automatizadas.
 
 Las pruebas automatizadas se ejecutan con `unittest`, incluido en Python. Para la comprobación manual basta con un navegador web; se puede crear una cuenta, iniciar sesión y recorrer las funciones disponibles.
+
+La colección `postman/PlanGym_postman.json` contiene ejemplos de las rutas principales. Las sesiones
+se mantienen mediante las cookies de respuesta de Flask. El esquema y el modelo EER se documentan en
+`app/database/schema.sql`, `Normalizacion` y `PlanGym_entidad.png`. La guía de estilos actual está en
+`Guia_Estilos_PlanGym.md`.
 
 ## Problemas encontrados
 

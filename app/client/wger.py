@@ -1,9 +1,21 @@
 import json
+import logging
+import os
 import time
 import requests
+from html.parser import HTMLParser
 
 CACHE = {}
 CACHE_TTL = 60
+LOGGER = logging.getLogger(__name__)
+
+# requests usa por defecto HTTP_PROXY/HTTPS_PROXY do entorno. En contornos con
+# un proxy local non dispoñible isto fai que wger sempre caia no respaldo local.
+# Pódese activar o proxy do sistema definindo PLANGYM_WGER_USE_SYSTEM_PROXY=1.
+WGER_SESSION = requests.Session()
+WGER_SESSION.trust_env = os.environ.get(
+    "PLANGYM_WGER_USE_SYSTEM_PROXY", ""
+).strip().lower() in {"1", "true", "yes"}
 
 BASE_URL = "https://wger.de/api/v2"
 IDIOMA_ESPANOL = 4
@@ -74,12 +86,16 @@ def fetch_wger(url, params=None):
         return cache_data
 
     try:
-        respuesta = requests.get(url, params=params, timeout=10)
+        respuesta = WGER_SESSION.get(url, params=params, timeout=10)
         respuesta.raise_for_status()
         data = respuesta.json()
         set_cache(cache_key, data)
         return data
-    except Exception:
+    except requests.RequestException as error:
+        LOGGER.warning("No se pudo consultar wger: %s", error)
+        return None
+    except ValueError as error:
+        LOGGER.warning("wger no devolvió JSON válido: %s", error)
         return None
 
 
@@ -196,16 +212,33 @@ def obtener_musculos(data):
     return musculos
 
 
+class _TextoDescripcion(HTMLParser):
+    """Extrae texto legible de la descripción HTML de wger."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.partes = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"br", "p", "div", "ol", "ul"}:
+            self.partes.append(" ")
+        elif tag == "li":
+            self.partes.append(" - ")
+
+    def handle_endtag(self, tag):
+        if tag in {"p", "div", "li", "ol", "ul"}:
+            self.partes.append(" ")
+
+    def handle_data(self, data):
+        self.partes.append(data)
+
+
 def limpiar_descripcion(descripcion):
-    descripcion = descripcion or ""
-    descripcion = descripcion.replace("<p>", "").replace("</p>", " ")
-    descripcion = descripcion.replace("<br>", " ").replace("<br/>", " ")
-    descripcion = descripcion.replace("<br />", " ")
-    descripcion = descripcion.replace("<ol>", "").replace("</ol>", " ")
-    descripcion = descripcion.replace("<ul>", "").replace("</ul>", " ")
-    descripcion = descripcion.replace("<li>", "- ").replace("</li>", " ")
-    descripcion = descripcion.replace("\u200b", "")
-    return descripcion.strip()
+    parser = _TextoDescripcion()
+    parser.feed(descripcion or "")
+    parser.close()
+    texto = "".join(parser.partes).replace("\u00a0", " ").replace("\u200b", "")
+    return " ".join(texto.split())
 
 
 def get_ejercicios_locales(categoria_id=None):

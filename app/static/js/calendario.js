@@ -13,6 +13,7 @@ const nombresDias = [
 let diasCompletados = [];
 let estadosDias = {};
 let diaSeleccionado = null;
+let ejerciciosPorIdPromise = null;
 
 const hoy = new Date();
 let mesActual = hoy.getMonth() + 1;
@@ -77,6 +78,7 @@ async function cambiarMes(direccion) {
     }
 
     diaSeleccionado = null;
+    mostrarDetalleVacio();
 
     await cargarDiasCompletados();
 }
@@ -177,9 +179,109 @@ function generarCalendario() {
     }
 }
 
-function seleccionarDia(dia) {
+async function seleccionarDia(dia) {
     diaSeleccionado = dia;
     generarCalendario();
+    await cargarDetalleDia(dia);
+}
+
+function fechaSeleccionada(dia) {
+    const mes = String(mesActual).padStart(2, '0');
+    const diaTexto = String(dia).padStart(2, '0');
+    return `${anoActual}-${mes}-${diaTexto}`;
+}
+
+async function cargarEjerciciosPorId() {
+    if (!ejerciciosPorIdPromise) {
+        ejerciciosPorIdPromise = fetch('/rutinas/')
+            .then(resp => {
+                if (!resp.ok) throw new Error('No se pudieron cargar las rutinas.');
+                return resp.json();
+            })
+            .then(rutinas => {
+                const porId = {};
+                rutinas.forEach(rutina => {
+                    rutina.ejercicios.forEach(ejercicio => {
+                        porId[String(ejercicio.id)] = ejercicio.nombre;
+                    });
+                });
+                return porId;
+            })
+            .catch(error => {
+                ejerciciosPorIdPromise = null;
+                throw error;
+            });
+    }
+    return ejerciciosPorIdPromise;
+}
+
+async function cargarDetalleDia(dia) {
+    const panel = document.getElementById('calendar-day-detail');
+    if (!panel) return;
+
+    const mesPeticion = mesActual;
+    const anoPeticion = anoActual;
+    const fecha = fechaSeleccionada(dia);
+    const fechaBonita = new Date(anoActual, mesActual - 1, dia)
+        .toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    panel.replaceChildren();
+
+    const titulo = document.createElement('h4');
+    titulo.textContent = `Entrenamiento del ${fechaBonita}`;
+    const estado = document.createElement('p');
+    estado.textContent = 'Cargando registros...';
+    panel.append(titulo, estado);
+
+    try {
+        const [registrosResp, ejerciciosPorId] = await Promise.all([
+            fetch(`/rutinas/registros?fecha=${fecha}`),
+            cargarEjerciciosPorId()
+        ]);
+        if (diaSeleccionado !== dia || mesActual !== mesPeticion || anoActual !== anoPeticion) return;
+        if (!registrosResp.ok) throw new Error('No se pudieron cargar los registros.');
+        const registros = await registrosResp.json();
+        const ids = Object.keys(registros);
+
+        panel.replaceChildren(titulo);
+        if (ids.length === 0) {
+            const vacio = document.createElement('p');
+            vacio.textContent = 'No hay ejercicios guardados para este día.';
+            panel.appendChild(vacio);
+            return;
+        }
+
+        const lista = document.createElement('div');
+        lista.className = 'calendar-record-list';
+        ids.forEach(id => {
+            const registro = registros[id];
+            const item = document.createElement('article');
+            item.className = 'calendar-record-item';
+
+            const nombre = document.createElement('h5');
+            nombre.textContent = ejerciciosPorId[id] || 'Ejercicio';
+            const valores = document.createElement('p');
+            valores.textContent = `${registro.series} series · ${registro.repeticiones} repeticiones · ${registro.peso} kg`;
+            item.append(nombre, valores);
+            lista.appendChild(item);
+        });
+        panel.appendChild(lista);
+    } catch (error) {
+        if (diaSeleccionado !== dia || mesActual !== mesPeticion || anoActual !== anoPeticion) return;
+        console.error('No se pudo cargar el detalle del día.', error);
+        const mensaje = document.createElement('p');
+        mensaje.textContent = 'No se pudo cargar el entrenamiento de este día.';
+        panel.replaceChildren(titulo, mensaje);
+    }
+}
+
+function mostrarDetalleVacio() {
+    const panel = document.getElementById('calendar-day-detail');
+    if (!panel) return;
+    const titulo = document.createElement('h4');
+    titulo.textContent = 'Detalle del entrenamiento';
+    const mensaje = document.createElement('p');
+    mensaje.textContent = 'Selecciona un día para consultar lo que entrenaste.';
+    panel.replaceChildren(titulo, mensaje);
 }
 
 mostrarFechaActual();

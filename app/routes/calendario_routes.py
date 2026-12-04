@@ -35,7 +35,9 @@ def marcar():
     if 'usuario_id' not in session:
         return jsonify({'error': 'No autenticado'}), 401
 
-    datos = request.get_json(silent=True) or {}
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({'error': 'El cuerpo debe ser un objeto JSON.'}), 400
     dia = datos.get('dia')
     mes = datos.get('mes')
     anio = datos.get('anio')
@@ -50,7 +52,9 @@ def desmarcar():
     if 'usuario_id' not in session:
         return jsonify({'error': 'No autenticado'}), 401
 
-    datos = request.get_json(silent=True) or {}
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({'error': 'El cuerpo debe ser un objeto JSON.'}), 400
     dia = datos.get('dia')
     mes = datos.get('mes')
     anio = datos.get('anio')

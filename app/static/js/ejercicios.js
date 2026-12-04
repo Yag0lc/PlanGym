@@ -7,23 +7,24 @@ async function cargarCategorias() {
 
     if (!cont || cont.children.length > 1) return;
 
-    const resp = await fetch('/ejercicios/categorias');
-    if (!resp.ok) return;
+    try {
+        const resp = await fetch('/ejercicios/categorias');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
-    const cats = await resp.json();
+        const cats = await resp.json();
+        if (!Array.isArray(cats)) throw new Error('Respuesta de categorías inválida');
 
-    cats.forEach(cat => {
-        const btn = document.createElement('button');
-
-        btn.className = 'filtro-btn';
-        btn.textContent = cat.nombre;
-
-        btn.onclick = () => {
-            filtrarEjercicios(cat.id, btn);
-        };
-
-        cont.appendChild(btn);
-    });
+        cats.forEach(cat => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'filtro-btn';
+            btn.textContent = cat.nombre;
+            btn.onclick = () => filtrarEjercicios(cat.id, btn);
+            cont.appendChild(btn);
+        });
+    } catch (error) {
+        console.error('No se pudieron cargar las categorías de ejercicios.', error);
+    }
 }
 
 async function filtrarEjercicios(categoriaId, btn) {
@@ -40,60 +41,74 @@ async function filtrarEjercicios(categoriaId, btn) {
 
 async function cargarEjercicios() {
     const grid = document.getElementById('ejercicios-grid');
+    if (!grid) return;
 
-    grid.innerHTML = '<p class="loading-text">Cargando...</p>';
+    const loading = document.createElement('p');
+    loading.className = 'loading-text';
+    loading.textContent = 'Cargando ejercicios...';
+    grid.replaceChildren(loading);
 
     const url = categoriaActual
         ? `/ejercicios/?categoria=${categoriaActual}`
         : '/ejercicios/';
 
-    const resp = await fetch(url);
-    if (!resp.ok) {
-        grid.innerHTML = '<p class="loading-text">No se pudieron cargar los ejercicios.</p>';
-        return;
-    }
+    try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
-    const lista = await resp.json();
+        const lista = await resp.json();
+        if (!Array.isArray(lista)) throw new Error('Respuesta de ejercicios inválida');
+        grid.replaceChildren();
 
-    grid.innerHTML = '';
+        if (lista.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'loading-text';
+            empty.textContent = 'No hay ejercicios en esta categoría.';
+            grid.appendChild(empty);
+            return;
+        }
 
-    if (!lista.length) {
-        grid.innerHTML = '<p class="loading-text">No hay ejercicios.</p>';
-        return;
-    }
+        lista.forEach(ej => {
+            const nombre = String(ej.nombre || 'Ejercicio sin nombre');
+            const descripcion = String(ej.descripcion || 'Sin descripción disponible.');
+            const seleccionado = typeof window.ejercicioEstaSeleccionado === 'function'
+                && window.ejercicioEstaSeleccionado(nombre);
 
-    lista.forEach(ej => {
-        const card = document.createElement('div');
-        const seleccionado = ejercicioEstaSeleccionado(ej.nombre);
+            const card = document.createElement('article');
+            card.className = seleccionado ? 'ej-card selected' : 'ej-card';
 
-        card.className = seleccionado ? 'ej-card selected' : 'ej-card';
+            const badge = document.createElement('span');
+            badge.className = 'ej-badge';
+            badge.textContent = String(ej.categoria || 'General');
 
-        card.innerHTML = `
-            <span class="ej-badge">${ej.categoria}</span>
+            const title = document.createElement('h4');
+            title.textContent = nombre;
 
-            <h4>${ej.nombre}</h4>
+            const description = document.createElement('p');
+            description.textContent = descripcion.slice(0, 120);
 
-            <p>
-                ${
-                    ej.descripcion
-                        ? ej.descripcion.substring(0, 80) + '...'
-                        : 'Sin descripcion'
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'select-exercise-btn';
+            button.textContent = seleccionado ? 'Quitar de rutina' : 'Añadir a rutina';
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                if (typeof window.cambiarEjercicioParaRutina === 'function') {
+                    window.cambiarEjercicioParaRutina(nombre);
                 }
-            </p>
+            });
 
-            <button class="select-exercise-btn">
-                ${seleccionado ? 'Quitar de rutina' : 'Anadir a rutina'}
-            </button>
-        `;
-
-        card.onclick = () => abrirDetalle(ej.id);
-        card.querySelector('.select-exercise-btn').onclick = (event) => {
-            event.stopPropagation();
-            cambiarEjercicioParaRutina(ej.nombre);
-        };
-
-        grid.appendChild(card);
-    });
+            card.append(badge, title, description, button);
+            card.addEventListener('click', () => abrirDetalle(ej.id));
+            grid.appendChild(card);
+        });
+    } catch (error) {
+        console.error('No se pudieron cargar los ejercicios.', error);
+        const message = document.createElement('p');
+        message.className = 'loading-text';
+        message.textContent = 'No se pudieron cargar los ejercicios. Comprueba tu conexión e inténtalo de nuevo.';
+        grid.replaceChildren(message);
+    }
 }
 
 async function abrirDetalle(id) {
@@ -107,11 +122,14 @@ async function abrirDetalle(id) {
         <p class="loading-text">Cargando...</p>
     `;
 
-    const resp = await fetch(`/ejercicios/${id}`);
-    const ej = await resp.json();
-    const seleccionado = ejercicioEstaSeleccionado(ej.nombre);
+    try {
+        const resp = await fetch(`/ejercicios/${id}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const ej = await resp.json();
+        const seleccionado = typeof window.ejercicioEstaSeleccionado === 'function'
+            && window.ejercicioEstaSeleccionado(ej.nombre);
 
-    content.innerHTML = `
+        content.innerHTML = `
         <button class="modal-close" onclick="cerrarModal()">x</button>
 
         ${ej.imagen_url ? `<img src="${ej.imagen_url}" alt="${ej.nombre}">` : ''}
@@ -137,7 +155,11 @@ async function abrirDetalle(id) {
         <button onclick='cambiarEjercicioParaRutina(${JSON.stringify(ej.nombre)}); cerrarModal();'>
             ${seleccionado ? 'Quitar de rutina' : 'Anadir a rutina'}
         </button>
-    `;
+        `;
+    } catch (error) {
+        console.error('No se pudo cargar el detalle del ejercicio.', error);
+        content.innerHTML = '<button class="modal-close" onclick="cerrarModal()">x</button><p class="loading-text">No se pudo cargar el detalle del ejercicio.</p>';
+    }
 }
 
 function cerrarModal(e) {

@@ -1,5 +1,5 @@
 from flask import Blueprint, request, session, redirect, url_for, flash
-from services.usuario_service import registrarUsuario, comprobarUsuario
+from services.usuario_service import registrarUsuario, comprobarUsuario, validarEmail
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -10,8 +10,8 @@ def register():
     email = request.form.get('email', '').strip().lower()
     password = request.form.get('password', '')
 
-    if not nombre or not email or not password:
-        flash('Todos los campos son obligatorios.', 'error')
+    if len(nombre) < 3 or not validarEmail(email) or not password:
+        flash('Introduce un nombre de al menos 3 caracteres, un correo válido y una contraseña.', 'error')
         return redirect(url_for('home'))
 
     if len(password) < 6:

@@ -1,44 +1,78 @@
-Normalización
-Primera Forma Normal (1FN)
+NORMALIZACIÓN DE LA BASE DE DATOS DE PLANGYM
 
-La base de datos cumple la Primera Forma Normal porque todos los atributos almacenan valores atómicos y no existen grupos repetidos dentro de una misma tabla.
+Motor utilizado: SQLite mediante Flask-SQLAlchemy. Este documento describe el
+esquema que está implementado en app/models y se acompaña de schema.sql.
 
-Por ejemplo, cada ejercicio de una rutina se almacena como un registro independiente en la tabla rutina_ejercicios.
+ENTIDADES Y DEPENDENCIAS FUNCIONALES
 
-Segunda Forma Normal (2FN)
+USUARIOS
+Clave primaria: id
+Dependencia: id -> nombre, email, password
+Restricciones: nombre y email no nulos; email único; password almacena un hash.
 
-La base de datos cumple la Segunda Forma Normal porque todas las tablas poseen una clave primaria simple (id) y todos los atributos dependen completamente de dicha clave.
+RUTINAS
+Clave primaria: id
+Dependencia: id -> nombre, activa, id_usuario
+Clave foránea: id_usuario -> usuarios.id
 
-No existen dependencias parciales.
+RUTINA_EJERCICIOS
+Clave primaria: id
+Dependencia: id -> nombre, dia_semana, id_rutina
+Clave foránea: id_rutina -> rutinas.id
 
-Tercera Forma Normal (3FN)
+REGISTROS_EJERCICIOS
+Clave primaria: id
+Dependencia: id -> fecha, series, repeticiones, peso, id_rutina_ejercicio
+Clave foránea: id_rutina_ejercicio -> rutina_ejercicios.id
 
-La base de datos cumple la Tercera Forma Normal porque no existen dependencias transitivas entre atributos no clave.
+DIAS_COMPLETADOS
+Clave primaria: id
+Dependencia: id -> dia, mes, anio, id_usuario
+Clave foránea: id_usuario -> usuarios.id
 
-Los datos de usuarios, rutinas, ejercicios y días completados se encuentran separados en tablas diferentes y relacionados mediante claves foráneas.
+DIAS_DESCARTADOS
+Clave primaria: id
+Dependencia: id -> dia, mes, anio, id_usuario
+Clave foránea: id_usuario -> usuarios.id
 
-Por tanto, la base de datos se considera normalizada hasta 3FN.
+ANÁLISIS DE NORMALIZACIÓN
 
-Tabla usuarios
-Campo	Tipo	Restricción
-id	INTEGER	PK
-nombre	VARCHAR	NOT NULL
-email	VARCHAR	UNIQUE
-password	VARCHAR	NOT NULL
-Tabla rutinas
-Campo	Tipo	Restricción
-id	INTEGER	PK
-nombre	VARCHAR	NOT NULL
-activa	BOOLEAN	NOT NULL
-usuario_id	INTEGER	FK
-Tabla rutina_ejercicios
-Campo	Tipo	Restricción
-id	INTEGER	PK
-nombre	VARCHAR	NOT NULL
-dia_semana	VARCHAR	NOT NULL
-rutina_id	INTEGER	FK
-Tabla dias_completados
-Campo	Tipo	Restricción
-id	INTEGER	PK
-fecha	DATE	NOT NULL
-usuario_id	INTEGER	FK
+Primera forma normal (1FN)
+Cada columna almacena un valor indivisible. Los ejercicios de una rutina se
+guardan como filas independientes en rutina_ejercicios y los registros diarios
+se guardan en registros_ejercicios. No se almacenan listas en una columna.
+
+Segunda forma normal (2FN)
+Todas las tablas tienen una clave primaria simple (id). Por ello no hay
+dependencias parciales respecto de una clave compuesta.
+
+Tercera forma normal (3FN)
+En cada tabla los atributos no clave dependen de la clave primaria, de toda la
+clave y de ningún atributo no clave. Los datos de usuario, rutina, ejercicio y
+actividad se separan en tablas relacionadas mediante claves foráneas. No se
+almacenan nombres de usuario o de rutina repetidos en las tablas dependientes.
+
+RELACIONES Y CARDINALIDADES
+
+USUARIOS 1:N RUTINAS. Un usuario puede tener cero o muchas rutinas; cada rutina
+pertenece a un único usuario.
+RUTINAS 1:N RUTINA_EJERCICIOS. Una rutina puede contener cero o muchos ejercicios;
+cada ejercicio de rutina pertenece a una única rutina.
+USUARIOS 1:N REGISTROS_EJERCICIOS. Un usuario puede tener cero o muchos registros;
+cada registro pertenece a un único usuario.
+RUTINA_EJERCICIOS 1:N REGISTROS_EJERCICIOS. Un ejercicio puede tener cero o
+muchos registros; cada registro corresponde a un único ejercicio de rutina.
+USUARIOS 1:N DIAS_COMPLETADOS y USUARIOS 1:N DIAS_DESCARTADOS. Cada marca diaria
+pertenece a un único usuario.
+
+La propiedad del usuario sobre un registro se obtiene a través de la relación
+registro -> ejercicio de rutina -> rutina -> usuario. Así se evita repetir el
+identificador del usuario en la tabla de registros. El esquema no impone una
+restricción única por usuario y fecha para las marcas diarias; el repositorio
+evita duplicados durante el uso normal de la aplicación.
+
+EVIDENCIAS
+
+- Modelo EER: PlanGym_entidad.png
+- Esquema físico SQLite: app/database/schema.sql
+- Modelos ORM: app/models/

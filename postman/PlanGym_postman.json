@@ -1,100 +1,365 @@
 {
-	"info": {
-		"name": "plangym",
-		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-	},
-	"item": [
-		{
-			"name": "register",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"body": {
-					"mode": "urlencoded",
-					"urlencoded": [
-						{ "key": "nombre", "value": "Yago" },
-						{ "key": "email", "value": "Yago@test.com" },
-						{ "key": "password", "value": "123456" }
-					]
-				},
-				"url": "http://localhost:8080/auth/register"
-			}
-		},
-		{
-			"name": "login",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"body": {
-					"mode": "urlencoded",
-					"urlencoded": [
-						{ "key": "email", "value": "Yago@test.com" },
-						{ "key": "password", "value": "123456" }
-					]
-				},
-				"url": "http://localhost:8080/auth/login"
-			}
-		},
-		{
-			"name": "login wrong password",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"body": {
-					"mode": "urlencoded",
-					"urlencoded": [
-						{ "key": "email", "value": "Yago@test.com" },
-						{ "key": "password", "value": "mal" }
-					]
-				},
-				"url": "http://localhost:8080/auth/login"
-			}
-		},
-		{
-			"name": "crear rutina",
-			"request": {
-				"method": "POST",
-				"header": [
-					{ "key": "Content-Type", "value": "application/json" }
-				],
-				"body": {
-					"mode": "raw",
-					"raw": "{\"nombre\": \"Push Day\", \"ejercicios\": [\"Press banca\", \"Press militar\"]}"
-				},
-				"url": "http://localhost:8080/rutinas/crear"
-			}
-		},
-		{
-			"name": "listar rutinas",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": "http://localhost:8080/rutinas/"
-			}
-		},
-		{
-			"name": "activar rutina",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": "http://localhost:8080/rutinas/activar/1"
-			}
-		},
-		{
-			"name": "eliminar rutina",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": "http://localhost:8080/rutinas/eliminar/1"
-			}
-		},
-		{
-			"name": "logout",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": "http://localhost:8080/auth/logout"
-			}
-		}
-	]
+  "info": {
+    "_postman_id": "4f031b5c-8997-4e84-9af0-3427fc61f4d9",
+    "name": "PlanGym API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Autenticación",
+      "item": [
+        {
+          "name": "Registrar usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "nombre",
+                  "value": "Usuario Demo",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "demo@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "CambiaEstaClave123",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "response": []
+        },
+        {
+          "name": "Iniciar sesión",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "demo@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "CambiaEstaClave123",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "response": []
+        },
+        {
+          "name": "Cerrar sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Rutinas",
+      "item": [
+        {
+          "name": "Listar rutinas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/rutinas/"
+          },
+          "response": []
+        },
+        {
+          "name": "Crear rutina",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Rutina torso\",\n  \"ejercicios\": [\n    {\n      \"nombre\": \"Press banca\",\n      \"dia_semana\": \"lunes\"\n    },\n    {\n      \"nombre\": \"Remo\",\n      \"dia_semana\": \"jueves\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/rutinas/crear"
+          },
+          "response": []
+        },
+        {
+          "name": "Actualizar rutina",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Rutina torso actualizada\",\n  \"ejercicios\": [\n    {\n      \"nombre\": \"Press banca\",\n      \"dia_semana\": \"lunes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/rutinas/actualizar/1"
+          },
+          "response": []
+        },
+        {
+          "name": "Activar rutina",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/rutinas/activar/1"
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar rutina",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/rutinas/eliminar/1"
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar registros por fecha",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/rutinas/registros?fecha=2026-11-24"
+          },
+          "response": []
+        },
+        {
+          "name": "Guardar registro de ejercicio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ejercicio\": 1,\n  \"fecha\": \"2026-11-24\",\n  \"series\": 3,\n  \"repeticiones\": 10,\n  \"peso\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/rutinas/registros"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Calendario",
+      "item": [
+        {
+          "name": "Listar días completados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/calendario/?mes=11&anio=2026"
+          },
+          "response": []
+        },
+        {
+          "name": "Listar estado del calendario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/calendario/estado?mes=11&anio=2026"
+          },
+          "response": []
+        },
+        {
+          "name": "Marcar día",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dia\": 24,\n  \"mes\": 11,\n  \"anio\": 2026\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/calendario/marcar"
+          },
+          "response": []
+        },
+        {
+          "name": "Desmarcar día",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dia\": 24,\n  \"mes\": 11,\n  \"anio\": 2026\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/calendario/desmarcar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Ejercicios",
+      "item": [
+        {
+          "name": "Listar categorías",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/ejercicios/categorias"
+          },
+          "response": []
+        },
+        {
+          "name": "Filtrar y paginar ejercicios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/ejercicios/?categoria=11&pagina=1"
+          },
+          "response": []
+        },
+        {
+          "name": "Ver detalle de ejercicio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/ejercicios/10001"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Perfil",
+      "item": [
+        {
+          "name": "Ver perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/perfil/"
+          },
+          "response": []
+        },
+        {
+          "name": "Cambiar nombre",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "nombre",
+                  "value": "Usuario PlanGym",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/perfil/cambiar-nombre"
+          },
+          "response": []
+        },
+        {
+          "name": "Cambiar contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "password",
+                  "value": "NuevaClave123",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/perfil/cambiar-password"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
 }

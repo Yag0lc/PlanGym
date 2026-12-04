@@ -83,7 +83,32 @@
 
                 <div class="panel">
                     <h3>Mis rutinas</h3>
+                    <div class="rutinas-tools" aria-label="Filtros de rutinas">
+                        <label for="rutinas-buscar">Buscar rutina o ejercicio
+                            <input type="search" id="rutinas-buscar" placeholder="Ej. fuerza, sentadilla">
+                        </label>
+                        <label for="rutinas-estado">Estado
+                            <select id="rutinas-estado">
+                                <option value="todas">Todas</option>
+                                <option value="activas">Activas</option>
+                                <option value="inactivas">Inactivas</option>
+                            </select>
+                        </label>
+                        <label for="rutinas-orden">Ordenar
+                            <select id="rutinas-orden">
+                                <option value="nombre-asc">Nombre A-Z</option>
+                                <option value="nombre-desc">Nombre Z-A</option>
+                                <option value="activa">Activas primero</option>
+                            </select>
+                        </label>
+                    </div>
                     <div id="rutinas-container"></div>
+                    <div class="rutinas-paginacion" aria-label="Paginación de rutinas">
+                        <button id="rutinas-anterior" class="secondary" type="button" onclick="cambiarPaginaRutinas(-1)" disabled>Anterior</button>
+                        <span id="rutinas-pagina" aria-live="polite">0-0 de 0 · Página 1/1</span>
+                        <button id="rutinas-siguiente" class="secondary" type="button" onclick="cambiarPaginaRutinas(1)" disabled>Siguiente</button>
+                    </div>
+                    <p id="rutinas-mensaje" class="status-message" role="status" aria-live="polite"></p>
                 </div>
 
             </div>
@@ -91,12 +116,17 @@
            <div class="page" id="page-calendario">
         <div class="panel">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-                <button onclick="cambiarMes(-1)">← Anterior</button>
+                <button onclick="cambiarMes(-1)"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide.svg') }}#chevron-left"></use></svg> Anterior</button>
                 <h3 id="mes-anio"></h3>
-                <button onclick="cambiarMes(1)">Siguiente →</button>
+                <button onclick="cambiarMes(1)">Siguiente <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide.svg') }}#chevron-right"></use></svg></button>
             </div>
 
             <div class="calendar-grid" id="calendar-grid"></div>
+
+            <section class="calendar-day-detail" id="calendar-day-detail" aria-live="polite">
+                <h4>Detalle del entrenamiento</h4>
+                <p>Selecciona un día para consultar lo que entrenaste.</p>
+            </section>
 
             <button class="complete-btn" onclick="marcarDiaCompletado()">
                 Marcar / Desmarcar día
@@ -121,7 +151,7 @@
     <!-- MODAL DETALLE -->
 <div class="modal-overlay" id="modal-overlay" onclick="cerrarModal(event)">
     <div class="modal" id="modal-content">
-        <button class="modal-close" onclick="cerrarModal()">✕</button>
+        <button class="modal-close" aria-label="Cerrar detalle" onclick="cerrarModal()"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide.svg') }}#x"></use></svg></button>
         <p class="loading-text">Cargando...</p>
     </div>
 </div>

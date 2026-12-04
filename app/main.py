@@ -1,4 +1,5 @@
 import os
+import secrets
 import logging
 from flask import Flask, render_template, session, redirect, url_for, request
 from flask_session import Session
@@ -15,18 +16,24 @@ from routes.ejercicios_routes import ejercicios_bp
 
 app = Flask(__name__)
 logging.basicConfig(level=logging.INFO)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.abspath(os.environ.get(
+    'PLANGYM_DATABASE_PATH', os.path.join(BASE_DIR, '..', 'data', 'plangym.db')
+))
+SESSION_DIR = os.path.abspath(os.environ.get(
+    'PLANGYM_SESSION_DIR', os.path.join(BASE_DIR, '..', 'flask_session')
+))
 
-
-app.config['SECRET_KEY'] = "PlanGym-Secret-Key"
+app.config['SECRET_KEY'] = os.environ.get('PLANGYM_SECRET_KEY') or secrets.token_hex(32)
 app.config['SESSION_TYPE'] = 'filesystem'
+app.config['SESSION_FILE_DIR'] = SESSION_DIR
 app.config['SESSION_PERMANENT'] = False
-app.config['SESSION_USE_SIGNER'] = False
+app.config['SESSION_USE_SIGNER'] = True
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 Session(app)
 
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, '..', 'data', 'plangym.db')
 
 app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{DB_PATH}"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
@@ -69,4 +76,4 @@ with app.app_context():
 
 
 if __name__ == "__main__":
-    app.run('0.0.0.0', 8080, debug=True)
+    app.run('0.0.0.0', 8080, debug=False)

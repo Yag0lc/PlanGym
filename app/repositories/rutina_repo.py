@@ -38,18 +38,52 @@ def actualizarRutina(id_rutina, id_usuario, nombre, ejercicios):
     if not rutina:
         return None
 
-    rutina.nombre = nombre
-    RutinaEjercicio.query.filter_by(id_rutina=rutina.id).delete()
+    existentes = RutinaEjercicio.query.filter_by(id_rutina=rutina.id).order_by(
+        RutinaEjercicio.id
+    ).all()
+    pendientes = list(existentes)
+    actualizar = []
+    crear = []
 
-    for ejercicio_datos in ejercicios:
-        ejercicio = RutinaEjercicio(
-            nombre=ejercicio_datos["nombre"],
-            dia_semana=ejercicio_datos["dia_semana"],
-            id_rutina=rutina.id
+    # Conserva los IDs de los ejercicios que continúan en la rutina. Los
+    # registros de entrenamiento apuntan a esos IDs mediante una clave foránea.
+    for datos in ejercicios:
+        existente = next(
+            (ej for ej in pendientes if ej.nombre == datos["nombre"]), None
         )
-        db.session.add(ejercicio)
+        if existente:
+            pendientes.remove(existente)
+            actualizar.append((existente, datos["dia_semana"]))
+        else:
+            crear.append(datos)
 
-    db.session.commit()
+    con_historial = [
+        ej for ej in pendientes
+        if RegistroEjercicio.query.filter_by(id_rutina_ejercicio=ej.id).first()
+    ]
+    if con_historial:
+        nombres = ", ".join(ej.nombre for ej in con_historial)
+        raise ValueError(
+            f"No se pueden quitar {nombres}: tienen entrenamientos guardados."
+        )
+
+    rutina.nombre = nombre
+    for ejercicio, dia_semana in actualizar:
+        ejercicio.dia_semana = dia_semana
+    for ejercicio in pendientes:
+        db.session.delete(ejercicio)
+    for datos in crear:
+        db.session.add(RutinaEjercicio(
+            nombre=datos["nombre"],
+            dia_semana=datos["dia_semana"],
+            id_rutina=rutina.id
+        ))
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
     return rutina
 
 
@@ -83,13 +117,11 @@ def guardarRegistro(id_usuario, id_rutina_ejercicio, fecha, series, repeticiones
         return None
 
     registro = RegistroEjercicio.query.filter_by(
-        id_usuario=id_usuario,
         id_rutina_ejercicio=id_rutina_ejercicio,
         fecha=fecha
     ).first()
     if not registro:
         registro = RegistroEjercicio(
-            id_usuario=id_usuario,
             id_rutina_ejercicio=id_rutina_ejercicio,
             fecha=fecha,
             series=series,
@@ -107,7 +139,8 @@ def guardarRegistro(id_usuario, id_rutina_ejercicio, fecha, series, repeticiones
 
 
 def obtenerRegistrosPorFecha(id_usuario, fecha):
-    registros = RegistroEjercicio.query.filter_by(
-        id_usuario=id_usuario, fecha=fecha
+    registros = RegistroEjercicio.query.join(RutinaEjercicio).join(Rutina).filter(
+        Rutina.id_usuario == id_usuario,
+        RegistroEjercicio.fecha == fecha
     ).all()
     return {registro.id_rutina_ejercicio: registro for registro in registros}

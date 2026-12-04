@@ -1,4 +1,9 @@
 import repositories.usuario_repo as usuario_repo
+import re
+
+
+def validarEmail(email):
+    return isinstance(email, str) and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
 
 
 def registrarUsuario(nombre, email, password):
